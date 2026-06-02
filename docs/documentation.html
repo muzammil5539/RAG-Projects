@@ -229,6 +229,7 @@
     <button class="tab-btn" onclick="switchTab('langchain',this)">RAG LangChain Chroma</button>
     <button class="tab-btn" onclick="switchTab('custom',this)">RAG Custom Engine</button>
     <button class="tab-btn" onclick="switchTab('agent',this)">Conversational AI Agent</button>
+    <button class="tab-btn" onclick="switchTab('docsummarizer',this)">Document Summarizer</button>
     <button class="tab-btn" onclick="switchTab('compare',this)">Comparison</button>
     <button class="tab-btn" onclick="switchTab('deficiencies',this)">Deficiencies &amp; Roadmap</button>
   </nav>
@@ -282,7 +283,15 @@
           </p>
           <p style="margin-top:8px"><a href="#" onclick="switchTab('agent',null);return false;">→ Full documentation</a></p>
         </div>
-      </div>
+        <div class="card">
+          <h3>📄 Document Summarizer</h3>
+          <p>Multi-strategy summarization platform with SSE streaming. Four LangChain LCEL chains (Stuff/Map-Reduce/Refine/Recursive), AUTO routing, JWT auth, Celery worker, LLM-as-judge evaluation.</p>
+          <p>
+            <span class="badge badge-teal">Port 3000</span>
+            <span class="badge badge-green">Phase 6/8</span>
+          </p>
+          <p style="margin-top:8px"><a href="#" onclick="switchTab('docsummarizer',null);return false;">→ Full documentation</a></p>
+        </div>
 
       <h2 id="ov-quickstart">Quick Start</h2>
       <div class="card-grid">
@@ -318,9 +327,14 @@ npm install && npm run dev
 # → Frontend at http://localhost:3000
 # Enter your OpenAI API key in Settings</code></pre>
         </div>
+        <div class="card">
+          <h4>Document Summarizer</h4>
+          <pre><code>cd projects/beginner/document-summarizer
+cp .env.example .env
+make up && make migrate
+open http://localhost:3000</code></pre>
+        </div>
       </div>
-
-      <h2 id="ov-layout">Repository Layout</h2>
       <pre><code>RAG/
 ├── README.md                      ← Root index
 ├── docs/
@@ -1047,6 +1061,111 @@ BM25_WEIGHT=0.5</code></pre>
           </tbody>
         </table>
       </div>
+
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════
+         TAB 5b — DOCUMENT SUMMARIZER
+    ══════════════════════════════════════════════════════════════ -->
+    <section class="tab-panel" id="tab-docsummarizer" data-label="Document Summarizer">
+
+      <h1>Document Summarizer</h1>
+      <p class="subtitle">Production-grade multi-strategy summarization platform · FastAPI · Next.js 14 · LangChain · Celery · ChromaDB · Port 3000</p>
+
+      <h2 id="ds-intent">Intent &amp; Purpose</h2>
+      <p>Phase 1, Project 4 of the AI Engineering Universe roadmap. This project demonstrates a <strong>production-grade document summarization platform</strong> with JWT authentication, asynchronous processing, four LangChain summarization strategies, live SSE streaming, and LLM-as-judge evaluation — all wired together in a full-stack monorepo.</p>
+      <div class="callout callout-info">
+        <strong>Key design decision:</strong> Token-count-based AUTO routing selects the optimal LangChain LCEL chain per document — Stuff (≤3k), Map-Reduce (≤20k), Refine (≤50k), or Recursive (&gt;50k) — ensuring cost-efficient, quality-appropriate summarization at any scale.
+      </div>
+
+      <h2 id="ds-features">Key Features</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Feature</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><strong>4 Summarization Strategies</strong></td><td>Stuff · Map-Reduce · Refine · Recursive with AUTO routing by token count</td></tr>
+            <tr><td><strong>Live SSE Streaming</strong></td><td>Watch tokens arrive in real-time via <code>EventSource</code> — stage events show map/reduce progress</td></tr>
+            <tr><td><strong>Structured Output</strong></td><td>Pydantic <code>SummarySchema</code>: TL;DR · Key Points · Action Items · Named Entities</td></tr>
+            <tr><td><strong>LLM-as-Judge Eval</strong></td><td>Async faithfulness, relevance, coherence scoring — flag-only, never blocks</td></tr>
+            <tr><td><strong>PII Detection</strong></td><td>Regex scan (email/phone/SSN/CC/IP) before embedding; detect-and-warn policy</td></tr>
+            <tr><td><strong>OpenAI → Anthropic Fallback</strong></td><td><code>with_fallbacks()</code> on every chain; ZDR headers on every LLM call</td></tr>
+            <tr><td><strong>JWT Authentication</strong></td><td>HS256, 15-min access / 7-day refresh, httpOnly cookies, <code>jti</code> blacklisting</td></tr>
+            <tr><td><strong>Budget Guards</strong></td><td>Pre-flight token/cost check; per-user daily USD cap via <code>BudgetService</code></td></tr>
+            <tr><td><strong>Data Retention</strong></td><td>12-week automatic purge via Celery beat (Sunday 02:00 UTC)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="ds-strategies">Summarization Strategies</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Strategy</th><th>Token Range</th><th>Mechanism</th><th>Best For</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Stuff</strong></td><td>≤ 3,000</td><td>Single LLM call with full document</td><td>Short docs, notes, transcripts</td></tr>
+            <tr><td><strong>Map-Reduce</strong></td><td>3,001 – 20,000</td><td>Parallel map per chunk → combine reduce</td><td>Factual, parallelizable docs</td></tr>
+            <tr><td><strong>Refine</strong></td><td>20,001 – 50,000</td><td>Sequential refinement across chunks</td><td>Narrative, coherent prose</td></tr>
+            <tr><td><strong>Recursive</strong></td><td>&gt; 50,000</td><td>Two-level map-reduce</td><td>Very large reports, books</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="ds-pipeline">Ingestion Pipeline</h2>
+      <div class="pipeline">
+        <div class="step">📄 Upload (file/URL)</div><div class="step-arrow">→</div>
+        <div class="step">🔍 PII Detection</div><div class="step-arrow">→</div>
+        <div class="step">✂️ Chunking (tiktoken)</div><div class="step-arrow">→</div>
+        <div class="step">🔢 OpenAI Embeddings</div><div class="step-arrow">→</div>
+        <div class="step">🗄️ ChromaDB Upsert</div><div class="step-arrow">→</div>
+        <div class="step">✅ Status: Ready</div>
+      </div>
+
+      <h2 id="ds-sum-pipeline">Summarization Pipeline</h2>
+      <div class="pipeline">
+        <div class="step">📋 POST /summaries</div><div class="step-arrow">→</div>
+        <div class="step">💰 Budget Pre-flight</div><div class="step-arrow">→</div>
+        <div class="step">⚙️ Celery Enqueue</div><div class="step-arrow">→</div>
+        <div class="step">🔀 AUTO Router</div><div class="step-arrow">→</div>
+        <div class="step">🤖 LCEL Chain</div><div class="step-arrow">→</div>
+        <div class="step">📡 SSE Stream</div><div class="step-arrow">→</div>
+        <div class="step">💾 Persist</div><div class="step-arrow">→</div>
+        <div class="step">🧪 Eval</div>
+      </div>
+
+      <h2 id="ds-tech">Tech Stack</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Layer</th><th>Technology</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Frontend</strong></td><td>Next.js 14 App Router · TypeScript · Tailwind CSS · shadcn/ui · TanStack Query · Zustand · EventSource</td></tr>
+            <tr><td><strong>Backend API</strong></td><td>FastAPI 0.115 · Python 3.12 · SQLAlchemy 2.0 async · Alembic · Pydantic v2</td></tr>
+            <tr><td><strong>Task Queue</strong></td><td>Celery 5 · Redis 7 (broker + result backend + rate-limit)</td></tr>
+            <tr><td><strong>AI / ML</strong></td><td>LangChain 0.3.x LCEL · OpenAI gpt-4o-mini/gpt-4o · Anthropic claude fallback</td></tr>
+            <tr><td><strong>Vector Store</strong></td><td>ChromaDB 0.5.20 (HttpClient, per-user collections)</td></tr>
+            <tr><td><strong>Database</strong></td><td>PostgreSQL 16 (Neon in production)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="ds-deficiencies">Known Deficiencies</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Area</th><th>Issue</th><th>Severity</th></tr></thead>
+          <tbody>
+            <tr><td>Testing</td><td>Phase 7 not started — no load tests, no a11y audit</td><td><span class="sev sev-high">HIGH</span></td></tr>
+            <tr><td>Deployment</td><td>Phase 8 not started — no prod CI/CD, no monitoring</td><td><span class="sev sev-high">HIGH</span></td></tr>
+            <tr><td>Real-time status</td><td>Document list requires manual refresh to see ingestion progress</td><td><span class="sev sev-medium">MEDIUM</span></td></tr>
+            <tr><td>SSE heartbeat</td><td>No heartbeat — long refine jobs may hit browser SSE timeout</td><td><span class="sev sev-medium">MEDIUM</span></td></tr>
+            <tr><td>Q&amp;A / RAG</td><td>Follow-up question answering not implemented (V1.1)</td><td><span class="sev sev-low">LOW</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="ds-quickstart">Quick Start</h2>
+      <pre><code>cd projects/beginner/document-summarizer
+cp .env.example .env        # set OPENAI_API_KEY and SECRET_KEY
+make up                     # start 7 services
+make migrate                # Alembic migrations
+open http://localhost:3000</code></pre>
 
     </section>
 

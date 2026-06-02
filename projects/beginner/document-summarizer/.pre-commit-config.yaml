@@ -1,0 +1,37 @@
+# Pre-commit hooks — run with `pre-commit install` then `pre-commit run --all-files`.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+      - id: check-merge-conflict
+      - id: detect-private-key
+
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: ["--baseline", ".secrets.baseline"]
+        exclude: \.lock$|pnpm-lock\.yaml$
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.7.1
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+        files: ^apps/api/
+      - id: ruff-format
+        files: ^apps/api/
+
+  - repo: local
+    hooks:
+      - id: prettier
+        name: prettier (web)
+        language: system
+        entry: bash -c 'cd apps/web && pnpm exec prettier --check $(echo "$@" | tr " " "\n" | sed "s|apps/web/||g")' --
+        files: ^apps/web/.*\.(ts|tsx|js|jsx|json|md)$

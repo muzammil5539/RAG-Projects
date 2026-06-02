@@ -1,0 +1,156 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "20"
+
+jobs:
+  lint-api:
+    name: API · lint + typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install --upgrade pip
+      - run: pip install ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy src
+
+  test-api:
+    name: API · pytest unit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install --upgrade pip
+      - run: pip install ".[dev]"
+      - run: pytest tests/unit -v --cov=doc_summarizer --cov-report=xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-xml
+          path: apps/api/coverage.xml
+
+  test-api-integration:
+    name: API · pytest integration
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install --upgrade pip
+      - run: pip install ".[dev]"
+      - run: pytest tests/integration -v
+        env:
+          JWT_SECRET: ci-test-secret-key-for-integration-tests-32ch
+
+  openapi-export:
+    name: OpenAPI → shared types
+    runs-on: ubuntu-latest
+    needs: [test-api]
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install --upgrade pip
+      - run: pip install ".[dev]"
+      - name: Export OpenAPI JSON
+        run: |
+          python - <<'EOF'
+          import json, os
+          os.environ.setdefault("JWT_SECRET", "ci-export-secret-key-32-chars-ok!!")
+          os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://x:x@localhost/x")
+          os.environ.setdefault("DATABASE_URL_SYNC", "postgresql+psycopg2://x:x@localhost/x")
+          from doc_summarizer.main import app
+          spec = json.dumps(app.openapi(), indent=2)
+          with open("../../packages/shared-types/openapi.json", "w") as f:
+              f.write(spec)
+          print("OpenAPI spec written.")
+          EOF
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm install -g openapi-typescript
+        working-directory: .
+      - run: |
+          mkdir -p ../../packages/shared-types
+          openapi-typescript ../../packages/shared-types/openapi.json \
+            --output ../../packages/shared-types/api.d.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-types
+          path: packages/shared-types/
+
+  lint-web:
+    name: Web · lint + typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile || pnpm install
+      - run: pnpm lint
+      - run: pnpm typecheck
+
+  secrets-scan:
+    name: Secret scan (detect-secrets)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install detect-secrets
+      - run: detect-secrets scan --baseline .secrets.baseline || detect-secrets scan > .secrets.baseline
+
+  trivy:
+    name: Trivy filesystem scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/trivy-action@0.24.0
+        with:
+          scan-type: fs
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true

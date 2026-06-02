@@ -26,7 +26,7 @@
 ## 📈 Progress Overview
 
 ```
-Phase 1: Beginner      ████░░░░░░ 40% (2/5)
+Phase 1: Beginner      ████░░░░░░ 40% (2/5 done; 1 in progress)
 Phase 2: Intermediate  ░░░░░░░░░░  0% (0/6)
 Phase 3: Advanced      ░░░░░░░░░░  0% (0/6)
 Phase 4: Enterprise    ░░░░░░░░░░  0% (0/4)
@@ -46,7 +46,7 @@ Total                  █░░░░░░░░░  8% (2/25)
 | 1 | [RAG LangChain Chroma](projects/beginner/rag-langchain-chroma/) | ✅ Done | LangChain, ChromaDB | Hybrid RAG with dual-layer memory |
 | 2 | [RAG Custom Engine](projects/beginner/rag-custom-engine/) | ✅ Done | Pure Python | From-scratch HNSW, BM25, Self-RAG |
 | 3 | [Conversational AI Agent](projects/beginner/conversational-ai-agent/) | ✅ Done | LangGraph, Next.js | ReAct agent with tool calling |
-| 4 | Document Summarizer | 🔴 Next | LangChain, Next.js | Multi-strategy summarization |
+| 4 | [Document Summarizer](projects/beginner/document-summarizer/) | 🟡 In Progress (Phase 6/8) | LangChain, FastAPI, Next.js 14 | Multi-strategy summarization with SSE streaming |
 | 5 | Prompt Engineering Lab | 🔴 Planned | Monaco, Ollama | Prompt testing & A/B platform |
 
 ### 🔵 Phase 2: Intermediate
